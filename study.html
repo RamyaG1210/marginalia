@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Marginalia — AI Study Assistant</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=Caveat:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --paper: #F3EEE1;
+    --paper-deep: #EAE2CE;
+    --card: #FFFDF6;
+    --ink: #2A241C;
+    --ink-soft: #5B5344;
+    --rule: #CBBE9E;
+    --highlight: #F0C34D;
+    --highlight-soft: #FBE7AE;
+    --pen-red: #A13D2E;
+    --pen-green: #4C6E4A;
+    --pen-blue: #35506B;
+    --shadow: 0 10px 30px rgba(42,36,28,0.15);
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:
+      radial-gradient(circle at 15% 8%, rgba(255,255,255,0.5), transparent 45%),
+      var(--paper);
+    color: var(--ink);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+  }
+  body::before{
+    content:"";
+    position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image:
+      radial-gradient(rgba(42,36,28,0.035) 1px, transparent 1px);
+    background-size: 3px 3px;
+    opacity:0.6;
+  }
+  .wrap{ max-width:1040px; margin:0 auto; padding:36px 20px 80px; position:relative; z-index:1; }
+
+  /* ---------- Header ---------- */
+  header{ display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:28px; flex-wrap:wrap; }
+  .brand{ display:flex; align-items:center; gap:14px; }
+  .brand .mark{
+    width:46px; height:46px; border-radius:6px; background:var(--ink);
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+    box-shadow: var(--shadow);
+    transform: rotate(-3deg);
+  }
+  .brand .mark svg{ width:26px; height:26px; }
+  h1{
+    font-family:'Fraunces', serif; font-weight:700; font-size:2.1rem; margin:0;
+    letter-spacing:-0.01em;
+  }
+  .subtitle{ font-family:'IBM Plex Mono', monospace; font-size:0.72rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-soft); margin-top:2px; }
+  .stamp{
+    font-family:'IBM Plex Mono', monospace; font-size:0.68rem; color:var(--ink-soft);
+    border:1px solid var(--rule); padding:6px 12px; border-radius:3px; background:rgba(255,255,255,0.4);
+    transform: rotate(2deg);
+  }
+
+  /* ---------- Tabs (folder tabs) ---------- */
+  .tabs{ display:flex; gap:6px; margin-bottom:0; position:relative; z-index:2; }
+  .tab{
+    font-family:'IBM Plex Mono', monospace; font-size:0.78rem; letter-spacing:0.03em;
+    padding:11px 20px 13px; background:var(--paper-deep); color:var(--ink-soft);
+    border:1px solid var(--rule); border-bottom:none; border-radius:8px 8px 0 0;
+    cursor:pointer; user-select:none; transition:all .15s ease; position:relative; top:1px;
+  }
+  .tab .n{ color:var(--pen-red); margin-right:6px; }
+  .tab:hover{ color:var(--ink); background:var(--card); }
+  .tab.active{ background:var(--card); color:var(--ink); font-weight:600; border-bottom:1px solid var(--card); }
+
+  .sheet{
+    background:var(--card); border:1px solid var(--rule); border-radius:0 10px 10px 10px;
+    box-shadow:var(--shadow); padding:34px 36px; min-height:420px; position:relative; z-index:1;
+  }
+  .sheet.notebook{
+    background-image: repeating-linear-gradient(var(--card), var(--card) 33px, #EDE7D6 34px);
+    background-position: 0 90px;
+  }
+
+  section{ display:none; }
+  section.active{ display:block; animation:fadeIn .25s ease; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);} }
+
+  h2{ font-family:'Fraunces', serif; font-size:1.5rem; margin:0 0 6px; }
+  .lede{ color:var(--ink-soft); font-size:0.94rem; margin:0 0 22px; max-width:640px; line-height:1.5; }
+
+  /* ---------- Upload ---------- */
+  .dropzone{
+    border:2px dashed var(--rule); border-radius:10px; padding:38px 20px; text-align:center;
+    cursor:pointer; transition:.15s; background:rgba(240,195,77,0.05);
+  }
+  .dropzone:hover, .dropzone.drag{ border-color:var(--pen-red); background:rgba(240,195,77,0.15); }
+  .dropzone svg{ width:34px; height:34px; margin-bottom:10px; opacity:0.6; }
+  .dropzone .cta{ font-weight:600; }
+  .dropzone .fine{ font-family:'IBM Plex Mono', monospace; font-size:0.72rem; color:var(--ink-soft); margin-top:6px; }
+  input[type=file]{ display:none; }
+
+  .shelf{ margin-top:24px; display:flex; flex-direction:column; gap:10px; }
+  .book{
+    display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--rule);
+    border-left:5px solid var(--pen-blue); border-radius:6px; background:#fff;
+  }
+  .book:nth-child(2n){ border-left-color:var(--pen-red); }
+  .book:nth-child(3n){ border-left-color:var(--pen-green); }
+  .book .ttl{ font-weight:600; font-size:0.92rem; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .book .meta{ font-family:'IBM Plex Mono', monospace; font-size:0.7rem; color:var(--ink-soft); }
+  .book .rm{ cursor:pointer; color:var(--pen-red); font-size:1rem; background:none; border:none; padding:4px 8px; }
+
+  .btn{
+    font-family:'Inter', sans-serif; font-weight:600; font-size:0.88rem; border:none; cursor:pointer;
+    padding:12px 22px; border-radius:7px; background:var(--ink); color:var(--paper);
+    transition:.15s; display:inline-flex; align-items:center; gap:8px;
+  }
+  .btn:hover{ transform:translateY(-1px); box-shadow:0 6px 14px rgba(42,36,28,0.25); }
+  .btn:disabled{ opacity:0.4; cursor:not-allowed; transform:none; box-shadow:none; }
+  .btn.ghost{ background:transparent; color:var(--ink); border:1.5px solid var(--ink); }
+  .btn.small{ padding:8px 14px; font-size:0.8rem; }
+  .row{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:22px; }
+
+  /* ---------- Summary / marginalia ---------- */
+  .page-annot{ display:flex; gap:28px; align-items:flex-start; }
+  .page-col{ flex:1; min-width:0; }
+  .margin-col{ width:210px; flex-shrink:0; display:flex; flex-direction:column; gap:22px; padding-top:6px; }
+  .hl{ background:linear-gradient(to bottom, transparent 60%, var(--highlight-soft) 60%); padding:0 1px; }
+  .note{
+    font-family:'Caveat', cursive; font-size:1.28rem; line-height:1.25; color:var(--pen-red);
+    position:relative; padding-left:14px;
+  }
+  .note::before{ content:"—"; position:absolute; left:-2px; top:-2px; }
+  .note.blue{ color:var(--pen-blue); }
+  .note.green{ color:var(--pen-green); }
+  .summary-body p{ line-height:1.75; font-size:0.98rem; margin:0 0 14px; }
+  .summary-body h3{ font-family:'Fraunces', serif; font-size:1.1rem; margin:22px 0 8px; }
+
+  /* ---------- Q&A ---------- */
+  .qa-log{ display:flex; flex-direction:column; gap:16px; margin-bottom:18px; max-height:440px; overflow-y:auto; padding-right:4px; }
+  .q-bubble, .a-bubble{ max-width:82%; padding:14px 16px; border-radius:10px; line-height:1.55; font-size:0.94rem; }
+  .q-bubble{ align-self:flex-end; background:var(--ink); color:var(--paper); border-bottom-right-radius:2px; }
+  .a-bubble{ align-self:flex-start; background:var(--highlight-soft); border:1px solid var(--rule); border-bottom-left-radius:2px; position:relative; }
+  .a-bubble::before{ content:"✎"; position:absolute; top:-10px; left:-10px; background:var(--pen-red); color:#fff; width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:0.7rem; }
+  .ask-row{ display:flex; gap:10px; }
+  .ask-row input{
+    flex:1; padding:13px 16px; border-radius:8px; border:1.5px solid var(--rule); font-family:'Inter';
+    font-size:0.94rem; background:#fff;
+  }
+  .ask-row input:focus{ outline:none; border-color:var(--pen-blue); }
+
+  /* ---------- Quiz ---------- */
+  .quiz-meta{ display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+  .score-tag{ font-family:'IBM Plex Mono', monospace; font-size:0.78rem; padding:6px 12px; border:1px solid var(--rule); border-radius:20px; background:#fff; }
+  .qcard{ border:1px solid var(--rule); border-radius:9px; padding:20px 22px; margin-bottom:16px; background:#fff; }
+  .qcard .qnum{ font-family:'IBM Plex Mono', monospace; font-size:0.72rem; color:var(--pen-red); margin-bottom:6px; display:block; }
+  .qcard .qtext{ font-weight:600; font-size:1rem; margin-bottom:14px; }
+  .opt{
+    display:block; width:100%; text-align:left; padding:11px 14px; margin-bottom:8px; border-radius:6px;
+    border:1.5px solid var(--rule); background:#fdfcf7; cursor:pointer; font-family:'Inter'; font-size:0.9rem; transition:.12s;
+  }
+  .opt:hover{ border-color:var(--pen-blue); }
+  .opt.correct{ border-color:var(--pen-green); background:#EAF3E9; }
+  .opt.wrong{ border-color:var(--pen-red); background:#F7E7E4; }
+  .opt:disabled{ cursor:default; }
+  .explain{ font-family:'Caveat', cursive; color:var(--pen-blue); font-size:1.15rem; margin-top:10px; display:none; line-height:1.3; }
+  .explain.show{ display:block; }
+
+  /* ---------- Empty / loading states ---------- */
+  .empty{ text-align:center; padding:50px 10px; color:var(--ink-soft); }
+  .empty svg{ width:40px; height:40px; opacity:0.4; margin-bottom:12px; }
+  .empty .cta-link{ color:var(--pen-blue); font-weight:600; cursor:pointer; text-decoration:underline; }
+  .loading{ display:flex; align-items:center; gap:10px; color:var(--ink-soft); font-family:'IBM Plex Mono', monospace; font-size:0.8rem; padding:14px 0; }
+  .pen-spin{ width:16px; height:16px; border:2px solid var(--rule); border-top-color:var(--pen-red); border-radius:50%; animation:spin .7s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  ::-webkit-scrollbar{ width:8px; } ::-webkit-scrollbar-thumb{ background:var(--rule); border-radius:4px; }
+
+  @media (max-width:720px){
+    .page-annot{ flex-direction:column; }
+    .margin-col{ width:100%; flex-direction:row; flex-wrap:wrap; }
+    .sheet{ padding:24px 18px; }
+    .tab{ padding:9px 13px 11px; font-size:0.7rem; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="mark">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3V4Z" stroke="#F3EEE1" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 17a3 3 0 0 1 3-3h11" stroke="#F3EEE1" stroke-width="1.6"/><path d="M8 8h6M8 11h6" stroke="#F0C34D" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <h1>Marginalia</h1>
+        <div class="subtitle">an AI study assistant — read · ask · recall</div>
+      </div>
+    </div>
+    <div class="stamp" id="statusStamp">no material loaded yet</div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="upload"><span class="n">01</span>Library</div>
+    <div class="tab" data-tab="summary"><span class="n">02</span>Digest</div>
+    <div class="tab" data-tab="ask"><span class="n">03</span>Ask</div>
+    <div class="tab" data-tab="quiz"><span class="n">04</span>Quiz</div>
+  </div>
+
+  <div class="sheet">
+
+    <!-- ===================== UPLOAD ===================== -->
+    <section id="tab-upload" class="active">
+      <h2>Build your shelf</h2>
+      <p class="lede">Drop in the PDFs you're studying from — lecture notes, chapters, past papers. Marginalia reads the text straight out of them; nothing leaves your browser except what you explicitly ask the assistant.</p>
+
+      <div class="dropzone" id="dropzone">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <div class="cta">Drop PDFs here, or click to browse</div>
+        <div class="fine">.PDF · MULTIPLE FILES OK · PROCESSED LOCALLY</div>
+      </div>
+      <input type="file" id="fileInput" accept="application/pdf" multiple>
+
+      <div class="shelf" id="shelf"></div>
+
+      <div class="row">
+        <button class="btn" id="processBtn" disabled>Process shelf →</button>
+        <span class="fine" id="uploadHint" style="font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:var(--ink-soft);"></span>
+      </div>
+    </section>
+
+    <!-- ===================== SUMMARY ===================== -->
+    <section id="tab-summary">
+      <h2>The digest</h2>
+      <p class="lede">A margin-annotated read of your material — key claims underlined, connective notes pencilled beside them, the way you'd mark up a chapter the night before an exam.</p>
+      <div id="summaryEmpty" class="empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+        <div>Load material in <span class="cta-link" data-goto="upload">Library</span> first.</div>
+      </div>
+      <div id="summaryLoaded" style="display:none;">
+        <div class="row" style="margin-top:0; margin-bottom:22px;">
+          <button class="btn" id="genSummaryBtn">Annotate this material</button>
+        </div>
+        <div id="summaryLoading" class="loading" style="display:none;"><div class="pen-spin"></div> reading closely, pencil in hand…</div>
+        <div class="page-annot" id="summaryResult" style="display:none;"></div>
+      </div>
+    </section>
+
+    <!-- ===================== ASK ===================== -->
+    <section id="tab-ask">
+      <h2>Ask the margins</h2>
+      <p class="lede">Ask anything about what you've uploaded. Answers are grounded strictly in your material — if it isn't in there, the assistant will say so rather than guess.</p>
+      <div id="askEmpty" class="empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 18h.01M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 4"/><circle cx="12" cy="12" r="10"/></svg>
+        <div>Load material in <span class="cta-link" data-goto="upload">Library</span> first.</div>
+      </div>
+      <div id="askLoaded" style="display:none;">
+        <div class="qa-log" id="qaLog"></div>
+        <div class="ask-row">
+          <input type="text" id="askInput" placeholder="e.g. What's the difference between the two theories in chapter 2?">
+          <button class="btn" id="askBtn">Ask</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== QUIZ ===================== -->
+    <section id="tab-quiz">
+      <h2>Test recall</h2>
+      <p class="lede">A short quiz pulled from your own material — the fastest way to find out what you actually remember versus what you only recognize.</p>
+      <div id="quizEmpty" class="empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
+        <div>Load material in <span class="cta-link" data-goto="upload">Library</span> first.</div>
+      </div>
+      <div id="quizLoaded" style="display:none;">
+        <div class="row" style="margin-top:0; margin-bottom:20px;">
+          <button class="btn" id="genQuizBtn">Generate a fresh quiz</button>
+          <label class="fine" style="font-family:'IBM Plex Mono',monospace; font-size:0.72rem; color:var(--ink-soft); display:flex; align-items:center; gap:6px;">
+            questions:
+            <select id="quizCount" style="font-family:'IBM Plex Mono',monospace; border:1px solid var(--rule); border-radius:5px; padding:3px 6px;">
+              <option>5</option><option selected>8</option><option>10</option>
+            </select>
+          </label>
+        </div>
+        <div id="quizLoading" class="loading" style="display:none;"><div class="pen-spin"></div> setting questions…</div>
+        <div id="quizMetaBar" class="quiz-meta" style="display:none;">
+          <span class="fine" style="font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--ink-soft);">answer, then check yourself</span>
+          <span class="score-tag" id="scoreTag">0 / 0 answered</span>
+        </div>
+        <div id="quizList"></div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ---------------- State ----------------
+let files = [];          // { name, text }
+let combinedText = "";
+let processed = false;
+
+// ---------------- Tabs ----------------
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+document.querySelectorAll('.cta-link').forEach(l => l.addEventListener('click', () => switchTab(l.dataset.goto)));
+
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('active', s.id === 'tab-' + name));
+}
+
+// ---------------- Upload handling ----------------
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const shelf = document.getElementById('shelf');
+const processBtn = document.getElementById('processBtn');
+const uploadHint = document.getElementById('uploadHint');
+const statusStamp = document.getElementById('statusStamp');
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault(); dropzone.classList.remove('drag');
+  handleFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+let pendingFiles = [];
+function handleFiles(fileList){
+  for(const f of fileList){
+    if(f.type === 'application/pdf') pendingFiles.push(f);
+  }
+  renderShelf();
+}
+
+function renderShelf(){
+  shelf.innerHTML = '';
+  pendingFiles.forEach((f, i) => {
+    const div = document.createElement('div');
+    div.className = 'book';
+    div.innerHTML = `<span class="ttl">${escapeHtml(f.name)}</span><span class="meta">${(f.size/1024).toFixed(0)} KB</span><button class="rm" data-i="${i}">✕</button>`;
+    shelf.appendChild(div);
+  });
+  shelf.querySelectorAll('.rm').forEach(btn => btn.addEventListener('click', e => {
+    pendingFiles.splice(+e.target.dataset.i, 1);
+    renderShelf();
+  }));
+  processBtn.disabled = pendingFiles.length === 0;
+}
+
+processBtn.addEventListener('click', async () => {
+  processBtn.disabled = true;
+  processBtn.textContent = 'Reading pages…';
+  files = [];
+  for(const f of pendingFiles){
+    try{
+      const text = await extractPdfText(f);
+      files.push({ name: f.name, text });
+    }catch(err){
+      console.error('Failed to read', f.name, err);
+    }
+  }
+  combinedText = files.map(f => `\n\n===== SOURCE: ${f.name} =====\n${f.text}`).join('');
+  processed = files.length > 0;
+  processBtn.textContent = 'Process shelf →';
+  processBtn.disabled = false;
+  uploadHint.textContent = processed ? `${files.length} file(s) processed, ${combinedText.length.toLocaleString()} characters extracted.` : 'No readable text found.';
+  statusStamp.textContent = processed ? `${files.length} source${files.length>1?'s':''} loaded` : 'no material loaded yet';
+
+  if(processed){
+    document.getElementById('summaryEmpty').style.display = 'none';
+    document.getElementById('summaryLoaded').style.display = 'block';
+    document.getElementById('askEmpty').style.display = 'none';
+    document.getElementById('askLoaded').style.display = 'block';
+    document.getElementById('quizEmpty').style.display = 'none';
+    document.getElementById('quizLoaded').style.display = 'block';
+  }
+});
+
+async function extractPdfText(file){
+  const buf = await file.arrayBuffer();
+  const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+  let text = '';
+  for(let p = 1; p <= doc.numPages; p++){
+    const page = await doc.getPage(p);
+    const content = await page.getTextContent();
+    text += content.items.map(it => it.str).join(' ') + '\n';
+  }
+  return text;
+}
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// context capped so requests stay reasonably sized
+function contextSlice(){
+  const CAP = 12000;
+  return combinedText.length > CAP ? combinedText.slice(0, CAP) + '\n\n[...truncated for length...]' : combinedText;
+}
+
+// ---------------- Claude API helper ----------------
+async function askClaude(systemPrompt, userPrompt){
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1000,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: userPrompt }]
+    })
+  });
+  const data = await res.json();
+  const text = (data.content || []).map(b => b.text || '').join('\n');
+  return text;
+}
+
+// ---------------- Summary / Digest ----------------
+document.getElementById('genSummaryBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('genSummaryBtn');
+  btn.disabled = true;
+  document.getElementById('summaryLoading').style.display = 'flex';
+  document.getElementById('summaryResult').style.display = 'none';
+
+  const sys = `You are an exacting study assistant. You will be given raw extracted text from a student's PDFs.
+Respond ONLY with strict JSON, no markdown fences, no preamble, matching this shape exactly:
+{
+  "sections": [
+    { "heading": "string", "paragraph": "2-4 sentence plain-language explanation", "highlight": "the single most important sentence or claim, quoted or tightly paraphrased, under 20 words", "note": "a short first-person margin note (max 12 words) reacting to or connecting the highlight, written like a professor's pencil annotation", "noteColor": "red" }
+  ]
+}
+Produce 3 to 5 sections covering the material's main ideas in logical order. Vary noteColor across "red", "blue", "green" naturally. Keep paragraphs concrete and specific to the actual content, never generic.`;
+
+  const user = `Study material:\n${contextSlice()}`;
+
+  try{
+    const raw = await askClaude(sys, user);
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    renderSummary(parsed.sections || []);
+  }catch(err){
+    document.getElementById('summaryResult').innerHTML = `<div class="empty">Couldn't generate the digest just now — ${escapeHtml(err.message || 'try again')}.</div>`;
+    document.getElementById('summaryResult').style.display = 'block';
+  }
+  document.getElementById('summaryLoading').style.display = 'none';
+  btn.disabled = false;
+});
+
+function renderSummary(sections){
+  const pageCol = document.createElement('div');
+  pageCol.className = 'page-col summary-body';
+  const marginCol = document.createElement('div');
+  marginCol.className = 'margin-col';
+
+  sections.forEach(s => {
+    const h3 = document.createElement('h3');
+    h3.textContent = s.heading || '';
+    pageCol.appendChild(h3);
+
+    const p = document.createElement('p');
+    const para = s.paragraph || '';
+    const hl = s.highlight || '';
+    if(hl && para.includes(hl)){
+      p.innerHTML = escapeHtml(para).replace(escapeHtml(hl), `<span class="hl">${escapeHtml(hl)}</span>`);
+    } else {
+      p.innerHTML = escapeHtml(para) + (hl ? ` <span class="hl">${escapeHtml(hl)}</span>` : '');
+    }
+    pageCol.appendChild(p);
+
+    const note = document.createElement('div');
+    note.className = 'note ' + (s.noteColor === 'blue' ? 'blue' : s.noteColor === 'green' ? 'green' : '');
+    note.textContent = s.note || '';
+    marginCol.appendChild(note);
+  });
+
+  const result = document.getElementById('summaryResult');
+  result.innerHTML = '';
+  result.appendChild(pageCol);
+  result.appendChild(marginCol);
+  result.style.display = 'flex';
+}
+
+// ---------------- Ask ----------------
+const qaLog = document.getElementById('qaLog');
+document.getElementById('askBtn').addEventListener('click', submitQuestion);
+document.getElementById('askInput').addEventListener('keydown', e => { if(e.key === 'Enter') submitQuestion(); });
+
+async function submitQuestion(){
+  const input = document.getElementById('askInput');
+  const q = input.value.trim();
+  if(!q) return;
+  input.value = '';
+
+  const qBubble = document.createElement('div');
+  qBubble.className = 'q-bubble';
+  qBubble.textContent = q;
+  qaLog.appendChild(qBubble);
+
+  const loadingBubble = document.createElement('div');
+  loadingBubble.className = 'loading';
+  loadingBubble.innerHTML = '<div class="pen-spin"></div> checking the pages…';
+  qaLog.appendChild(loadingBubble);
+  qaLog.scrollTop = qaLog.scrollHeight;
+
+  const sys = `You are a study assistant answering questions strictly from the student's uploaded material below.
+If the answer isn't in the material, say plainly that it isn't covered rather than guessing. Keep answers under 120 words, direct and specific, no filler.
+
+MATERIAL:
+${contextSlice()}`;
+
+  try{
+    const answer = await askClaude(sys, q);
+    loadingBubble.remove();
+    const aBubble = document.createElement('div');
+    aBubble.className = 'a-bubble';
+    aBubble.textContent = answer.trim();
+    qaLog.appendChild(aBubble);
+  }catch(err){
+    loadingBubble.remove();
+    const aBubble = document.createElement('div');
+    aBubble.className = 'a-bubble';
+    aBubble.textContent = "Couldn't reach the assistant just now — try again in a moment.";
+    qaLog.appendChild(aBubble);
+  }
+  qaLog.scrollTop = qaLog.scrollHeight;
+}
+
+// ---------------- Quiz ----------------
+document.getElementById('genQuizBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('genQuizBtn');
+  const count = document.getElementById('quizCount').value;
+  btn.disabled = true;
+  document.getElementById('quizLoading').style.display = 'flex';
+  document.getElementById('quizMetaBar').style.display = 'none';
+  document.getElementById('quizList').innerHTML = '';
+
+  const sys = `You are a study assistant writing a multiple-choice quiz strictly from the student's material.
+Respond ONLY with strict JSON, no markdown fences, no preamble, matching:
+{ "questions": [ { "question": "string", "options": ["a","b","c","d"], "correctIndex": 0, "explanation": "one short sentence, max 18 words, explaining why that option is correct" } ] }
+Write exactly ${count} questions. Vary difficulty and cover different parts of the material. Options should be plausible, similar in length, and not obviously wrong. Never reference "the text" or "the document" in the question itself — ask about the actual concepts.`;
+
+  const user = `Study material:\n${contextSlice()}`;
+
+  try{
+    const raw = await askClaude(sys, user);
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    renderQuiz(parsed.questions || []);
+  }catch(err){
+    document.getElementById('quizList').innerHTML = `<div class="empty">Couldn't generate the quiz just now — ${escapeHtml(err.message || 'try again')}.</div>`;
+  }
+  document.getElementById('quizLoading').style.display = 'none';
+  btn.disabled = false;
+});
+
+function renderQuiz(questions){
+  const list = document.getElementById('quizList');
+  list.innerHTML = '';
+  let answered = 0;
+  const total = questions.length;
+  const scoreTag = document.getElementById('scoreTag');
+  scoreTag.textContent = `0 / ${total} answered`;
+  document.getElementById('quizMetaBar').style.display = 'flex';
+
+  questions.forEach((q, qi) => {
+    const card = document.createElement('div');
+    card.className = 'qcard';
+    card.innerHTML = `<span class="qnum">QUESTION ${qi+1} OF ${total}</span><div class="qtext">${escapeHtml(q.question || '')}</div>`;
+
+    (q.options || []).forEach((opt, oi) => {
+      const b = document.createElement('button');
+      b.className = 'opt';
+      b.textContent = opt;
+      b.addEventListener('click', () => {
+        if(card.dataset.answered) return;
+        card.dataset.answered = '1';
+        answered++;
+        scoreTag.textContent = `${answered} / ${total} answered`;
+        card.querySelectorAll('.opt').forEach((el, idx) => {
+          el.disabled = true;
+          if(idx === q.correctIndex) el.classList.add('correct');
+          else if(idx === oi) el.classList.add('wrong');
+        });
+        const ex = card.querySelector('.explain');
+        if(ex) ex.classList.add('show');
+      });
+      card.appendChild(b);
+    });
+
+    const explain = document.createElement('div');
+    explain.className = 'explain';
+    explain.textContent = q.explanation || '';
+    card.appendChild(explain);
+
+    list.appendChild(card);
+  });
+}
+</script>
+</body>
+</html>
